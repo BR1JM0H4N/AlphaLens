@@ -1456,7 +1456,7 @@
         }, 420);
       }
 
-      async function handleFile(file) {
+      window.handleFile = async function (file) {
         if (!file) return;
         const lower = file.name.toLowerCase();
         const isWebP = file.type === 'image/webp' || lower.endsWith('.webp');
