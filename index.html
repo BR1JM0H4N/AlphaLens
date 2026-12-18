@@ -1457,6 +1457,7 @@
       }
 
       window.handleFile = async function (file) {
+        if (Array.isArray(file)) file = file[0];
         if (!file) return;
         const lower = file.name.toLowerCase();
         const isWebP = file.type === 'image/webp' || lower.endsWith('.webp');
