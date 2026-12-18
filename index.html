@@ -1,0 +1,1730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>AlphaLens — WebP &amp; WebM Transparency Inspector</title>
+  <style>
+    :root {
+      --primary: var(--md-primary, #ACD299);
+      --onPrimary: var(--md-onPrimary, #173807);
+      --primaryContainer: var(--md-primaryContainer, #2F4F22);
+      --onPrimaryContainer: var(--md-onPrimaryContainer, #C7EEB3);
+      --secondary: var(--md-secondary, #BCCBB1);
+      --onSecondary: var(--md-onSecondary, #283421);
+      --secondaryContainer: var(--md-secondaryContainer, #3E4B37);
+      --onSecondaryContainer: var(--md-onSecondaryContainer, #D8E7CC);
+      --error: var(--md-error, #F2B8B5);
+      --onError: var(--md-onError, #601410);
+      --errorContainer: var(--md-errorContainer, #8C1D18);
+      --onErrorContainer: var(--md-onErrorContainer, #F9DEDC);
+      --surface: var(--md-surface, #11140F);
+      --onSurface: var(--md-onSurface, #E2E3DA);
+      --surfaceVariant: var(--md-surfaceVariant, #424940);
+      --onSurfaceVariant: var(--md-onSurfaceVariant, #C2C8BC);
+      --surfaceContainerLowest: var(--md-surfaceContainerLowest, #0C0F0A);
+      --surfaceContainerLow: var(--md-surfaceContainerLow, #191D16);
+      --surfaceContainer: var(--md-surfaceContainer, #1D211A);
+      --surfaceContainerHigh: var(--md-surfaceContainerHigh, #272B24);
+      --surfaceContainerHighest: var(--md-surfaceContainerHighest, #32362E);
+      --surfaceDim: var(--md-surfaceDim, #11140F);
+      --surfaceBright: var(--md-surfaceBright, #373B33);
+      --outline: var(--md-outline, #8C9387);
+      --outlineVariant: var(--md-outlineVariant, #424940);
+      color-scheme: dark;
+    }
+
+    html {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-font-smoothing: antialiased;
+      scroll-behavior: smooth;
+      -webkit-user-select: none;
+      user-select: none;
+      background-color: var(--surface);
+      color: var(--onSurface);
+      font-family: system-ui, -apple-system, Roboto, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: inherit;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--surface);
+      color: var(--onSurface);
+      overflow-x: hidden;
+    }
+
+    input[type="range"] {
+      pointer-events: none;
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      width: 100%;
+      height: 28px;
+      margin: 0;
+      --slider-pct: 0%;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 14px;
+      border-radius: 999px;
+      background: linear-gradient(
+        to right,
+        var(--primary) 0%,
+        var(--primary) var(--slider-pct),
+        var(--secondaryContainer) var(--slider-pct),
+        var(--secondaryContainer) 100%
+      );
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      pointer-events: auto;
+      -webkit-appearance: none;
+      appearance: none;
+      width: 6px;
+      height: 26px;
+      margin-top: -6px;
+      border-radius: 999px;
+      background: var(--primary);
+      border: 2px solid var(--surface);
+      box-shadow: 0 2px 6px color-mix(in srgb, var(--surfaceContainerLowest) 70%, transparent);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-track {
+      height: 14px;
+      border-radius: 999px;
+      background: var(--secondaryContainer);
+    }
+    input[type="range"]::-moz-range-progress {
+      height: 14px;
+      border-radius: 999px;
+      background: var(--primary);
+    }
+    input[type="range"]::-moz-range-thumb {
+      pointer-events: auto;
+      width: 6px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--primary);
+      border: 2px solid var(--surface);
+      cursor: pointer;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--surfaceContainerLowest); }
+    ::-webkit-scrollbar-thumb { background: var(--surfaceContainerHighest); border-radius: 999px; }
+
+    /* ================= COLLAPSING SCROLL-DRIVEN HEADER ================= */
+    .header-spacer {
+      height: calc(168px + env(safe-area-inset-top, 0px));
+      flex-shrink: 0;
+    }
+
+    .collapsing-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      height: calc(168px + env(safe-area-inset-top, 0px));
+      padding-top: env(safe-area-inset-top, 0px);
+      border-bottom-left-radius: 28px;
+      border-bottom-right-radius: 28px;
+      overflow: hidden;
+      will-change: height, background-color, box-shadow;
+      background-color: color-mix(in srgb, var(--surfaceContainerHigh) 0%, transparent);
+      box-shadow: 0 8px 24px color-mix(in srgb, var(--surfaceContainerLowest) 0%, transparent);
+    }
+
+    .header-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .header-logo {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 56px;
+      height: 56px;
+      border-radius: 18px;
+      background: var(--primaryContainer);
+      color: var(--onPrimaryContainer);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: 0 0;
+      will-change: transform;
+      box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 18%, transparent);
+    }
+    .header-logo svg {
+      width: 32px;
+      height: 32px;
+    }
+
+    .header-title {
+      position: absolute;
+      top: 0;
+      left: 0;
+      margin: 0;
+      font-size: 24px;
+      font-weight: 600;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--onSurface);
+      white-space: nowrap;
+      transform-origin: 0 0;
+      will-change: transform;
+    }
+
+    .header-subtitle {
+      position: absolute;
+      top: 126px;
+      left: 0;
+      right: 0;
+      text-align: center;
+      font-size: 13px;
+      color: var(--onSurfaceVariant);
+      margin: 0;
+      padding: 0 16px;
+      will-change: opacity;
+    }
+
+    /* ================= MAIN LAYOUT ================= */
+    main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 12px 16px calc(112px + env(safe-area-inset-bottom, 0px));
+      min-height: calc(100vh + 160px);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Views */
+    .view-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      animation: m3FadeIn 0.28s cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    @keyframes m3FadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards & Tiles */
+    .m3-card {
+      background: var(--surfaceContainer);
+      border-radius: 28px;
+      padding: 20px;
+      border: 1px solid color-mix(in srgb, var(--outlineVariant) 45%, transparent);
+    }
+
+    .m3-card-title {
+      margin: 0 0 14px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--onSurfaceVariant);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .m3-tile {
+      background: var(--surfaceContainerHigh);
+      border-radius: 18px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .m3-tile-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--onSurfaceVariant);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .m3-tile-value {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--onSurface);
+      word-break: break-word;
+    }
+
+    /* Buttons */
+    .m3-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 20px;
+      border-radius: 999px;
+      border: none;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.14s ease, opacity 0.15s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .m3-btn:active:not(:disabled) { transform: scale(0.96); }
+    .m3-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+
+    .m3-btn-primary {
+      background: var(--primary);
+      color: var(--onPrimary);
+    }
+    .m3-btn-primary:hover:not(:disabled) {
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+
+    .m3-btn-tonal {
+      background: var(--secondaryContainer);
+      color: var(--onSecondaryContainer);
+    }
+    .m3-btn-tonal.active {
+      background: var(--primary);
+      color: var(--onPrimary);
+    }
+
+    .m3-btn-sm {
+      min-height: 34px;
+      padding: 0 14px;
+      font-size: 12px;
+    }
+
+    .m3-btn-error {
+      background: var(--errorContainer);
+      color: var(--onErrorContainer);
+    }
+
+    /* Drop Zone */
+    .m3-dropzone {
+      background: var(--primaryContainer);
+      color: var(--onPrimaryContainer);
+      border: 2px dashed var(--primary);
+      border-radius: 24px;
+      padding: 40px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .m3-dropzone:hover,
+    .m3-dropzone.drop-active {
+      filter: brightness(1.08);
+      box-shadow: 0 10px 30px color-mix(in srgb, var(--primary) 22%, transparent);
+      transform: translateY(-2px);
+    }
+    .m3-dropzone-icon {
+      width: 68px;
+      height: 68px;
+      border-radius: 22px;
+      background: color-mix(in srgb, var(--primary) 22%, transparent);
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .m3-dropzone h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+    }
+    .m3-dropzone p {
+      margin: 0;
+      font-size: 14px;
+      opacity: 0.9;
+      max-width: 420px;
+      line-height: 1.5;
+    }
+
+    /* Grid Helpers */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 680px) {
+      .grid-3 { grid-template-columns: 1fr; }
+    }
+    .inspector-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .inspector-layout { grid-template-columns: 1fr; }
+    }
+
+    /* Chips & Badges */
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .m3-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--surfaceContainerHighest);
+      color: var(--onSurface);
+    }
+
+    .flag-tile {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-radius: 18px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--surfaceContainerHigh);
+      color: var(--onSurfaceVariant);
+      border: 1px solid color-mix(in srgb, var(--outlineVariant) 50%, transparent);
+    }
+    .flag-tile.active {
+      background: var(--primaryContainer);
+      color: var(--onPrimaryContainer);
+      border-color: color-mix(in srgb, var(--primary) 50%, transparent);
+    }
+    .flag-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--outlineVariant);
+    }
+    .flag-tile.active .flag-dot {
+      background: var(--primary);
+      box-shadow: 0 0 8px var(--primary);
+    }
+
+    /* Preview Stage & Backdrops */
+    .preview-stage {
+      position: relative;
+      border-radius: 24px;
+      min-height: 360px;
+      max-height: 68vh;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      border: 1px solid color-mix(in srgb, var(--outlineVariant) 55%, transparent);
+      --checker-size: 24px;
+    }
+    .preview-stage img,
+    .preview-stage video {
+      max-width: 100%;
+      max-height: 60vh;
+      object-fit: contain;
+      border-radius: 8px;
+      display: block;
+    }
+    .pixelated {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .bg-checker-dark {
+      background-color: var(--surfaceContainerLowest);
+      background-image:
+        linear-gradient(45deg, var(--surfaceContainerHighest) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--surfaceContainerHighest) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--surfaceContainerHighest) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--surfaceContainerHighest) 75%);
+      background-position: 0 0, 0 calc(var(--checker-size) / 2), calc(var(--checker-size) / 2) calc(-1 * var(--checker-size) / 2), calc(-1 * var(--checker-size) / 2) 0;
+      background-size: var(--checker-size) var(--checker-size);
+    }
+    .bg-checker-light {
+      background-color: var(--onSurface);
+      background-image:
+        linear-gradient(45deg, var(--onSurfaceVariant) 25%, transparent 25%),
+        linear-gradient(-45deg, var(--onSurfaceVariant) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, var(--onSurfaceVariant) 75%),
+        linear-gradient(-45deg, transparent 75%, var(--onSurfaceVariant) 75%);
+      background-position: 0 0, 0 calc(var(--checker-size) / 2), calc(var(--checker-size) / 2) calc(-1 * var(--checker-size) / 2), calc(-1 * var(--checker-size) / 2) 0;
+      background-size: var(--checker-size) var(--checker-size);
+    }
+    .bg-chroma-magenta { background-color: #ff00ff; }
+    .bg-chroma-green { background-color: #00ff00; }
+    .bg-solid-white { background-color: #ffffff; }
+    .bg-solid-black { background-color: #000000; }
+
+    /* Status / Verdict Card */
+    .verdict-card {
+      border-radius: 28px;
+      padding: 20px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      border: 1px solid transparent;
+    }
+    .verdict-ok {
+      background: var(--primaryContainer);
+      color: var(--onPrimaryContainer);
+      border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+    }
+    .verdict-warn {
+      background: var(--secondaryContainer);
+      color: var(--onSecondaryContainer);
+      border-color: color-mix(in srgb, var(--secondary) 45%, transparent);
+    }
+    .verdict-opaque {
+      background: var(--surfaceContainerHigh);
+      color: var(--onSurface);
+      border-color: var(--outlineVariant);
+    }
+    .verdict-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 16px;
+      background: color-mix(in srgb, currentColor 14%, transparent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Alpha Stacked Bar */
+    .alpha-bar-track {
+      height: 14px;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--surfaceContainerLowest);
+      overflow: hidden;
+      display: flex;
+      margin-bottom: 14px;
+    }
+    .alpha-seg-transparent { background: var(--primary); transition: width 0.35s ease; }
+    .alpha-seg-semi { background: var(--secondary); transition: width 0.35s ease; }
+    .alpha-seg-opaque { background: var(--surfaceVariant); transition: width 0.35s ease; }
+
+    /* Message Banner / Toast */
+    .m3-toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%);
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 18px;
+      border-radius: 999px;
+      background: var(--errorContainer);
+      color: var(--onErrorContainer);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 10px 28px color-mix(in srgb, var(--surfaceContainerLowest) 80%, transparent);
+      max-width: 92vw;
+    }
+    .m3-toast.ok {
+      background: var(--primaryContainer);
+      color: var(--onPrimaryContainer);
+    }
+
+    /* Color picker pill & Select */
+    .color-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--secondaryContainer);
+      color: var(--onSecondaryContainer);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .color-pill input[type="color"] {
+      width: 18px;
+      height: 18px;
+      border: none;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+    }
+    .m3-select {
+      background: var(--secondaryContainer);
+      color: var(--onSecondaryContainer);
+      border: none;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    /* ================= REUSABLE PROGRESS POPOVER MODAL ================= */
+    .pg-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: color-mix(in srgb, var(--surfaceContainerLowest) 72%, transparent);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .pg-modal {
+      width: 100%;
+      max-width: 380px;
+      background: var(--surfaceContainerHigh);
+      color: var(--onSurface);
+      border-radius: 28px;
+      padding: 24px;
+      border: 1px solid color-mix(in srgb, var(--outlineVariant) 60%, transparent);
+      box-shadow: 0 20px 50px color-mix(in srgb, var(--surfaceContainerLowest) 85%, transparent);
+      text-align: center;
+    }
+    .pg-title {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--onSurface);
+    }
+    .pg-detail {
+      margin: 0;
+      font-size: 13px;
+      color: var(--onSurfaceVariant);
+    }
+
+    .pg-bar {
+      margin-top: 12px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ldr-glowing-progress-bar {
+      --s: var(--ldr-size, 48px);
+      --c: var(--primary);
+      --w: calc(var(--s) * 6);
+      position: relative;
+      width: var(--w);
+      height: calc(var(--s) / 12);
+      border-radius: var(--s);
+      background: color-mix(in srgb, var(--c) 14%, transparent);
+    }
+    .ldr-glowing-progress-bar::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(90deg, color-mix(in srgb, var(--c) 15%, transparent), var(--c));
+      box-shadow: 0 0 calc(var(--s) / 6) color-mix(in srgb, var(--c) 45%, transparent);
+      transform-origin: left;
+      transform: scaleX(var(--p, 0));
+      transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.45s ease;
+    }
+    .ldr-glowing-progress-bar span {
+      position: absolute;
+      top: 50%;
+      left: calc(var(--s) / -8);
+      width: calc(var(--s) / 4);
+      height: calc(var(--s) / 4);
+      margin-top: calc(var(--s) / -8);
+      border-radius: 50%;
+      background: radial-gradient(circle, color-mix(in srgb, var(--c) 25%, var(--onSurface)) 0 30%, var(--c) 70%);
+      box-shadow: 0 0 calc(var(--s) / 6) calc(var(--s) / 20) var(--c),
+                  0 0 calc(var(--s) / 2) calc(var(--s) / 8) color-mix(in srgb, var(--c) 40%, transparent);
+      transform: translateX(calc(var(--w) * var(--p, 0)));
+      transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .ldr-glowing-progress-bar.done::before { opacity: 0; }
+    .ldr-glowing-progress-bar.done span { animation: ldr-glowing-progress-bar-burst 0.45s ease-out forwards; }
+    @keyframes ldr-glowing-progress-bar-burst {
+      0%   { transform: translateX(var(--w)) scale(1); opacity: 1; }
+      40%  { transform: translateX(var(--w)) scale(1.7); opacity: 1; }
+      100% { transform: translateX(var(--w)) scale(2.4); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ldr-glowing-progress-bar.done span { animation: none; opacity: 0; }
+    }
+
+    /* ================= FIXED M3 BOTTOM NAVIGATION ================= */
+    .m3-bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 50;
+      background: var(--surfaceContainer);
+      border-top-left-radius: 28px;
+      border-top-right-radius: 28px;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      box-shadow: 0 -8px 28px color-mix(in srgb, var(--surfaceContainerLowest) 55%, transparent);
+      border-top: 1px solid color-mix(in srgb, var(--outlineVariant) 40%, transparent);
+    }
+    .nav-item {
+      flex: 1;
+      max-width: 140px;
+      background: transparent;
+      border: none;
+      color: var(--onSurfaceVariant);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      padding: 2px 0;
+      font-family: inherit;
+    }
+    .nav-pill {
+      width: 64px;
+      height: 32px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .nav-pill svg {
+      width: 24px;
+      height: 24px;
+      fill: currentColor;
+    }
+    .nav-label {
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .nav-item.active .nav-pill {
+      background: var(--secondaryContainer);
+      color: var(--onSecondaryContainer);
+    }
+    .nav-item.active .nav-label {
+      color: var(--onSurface);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Collapsing Scroll-Driven Header -->
+  <header class="collapsing-header" id="collapsingHeader">
+    <div class="header-inner" id="headerInner">
+      <div class="header-logo" id="headerLogo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="3" stroke-opacity="0.6"/>
+          <path d="M3 9h18M3 15h18M9 3v18M15 3v18" stroke-opacity="0.4"/>
+          <circle cx="12" cy="12" r="3" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <h1 class="header-title" id="headerTitle">AlphaLens</h1>
+      <p class="header-subtitle" id="headerSubtitle">WebP &amp; WebM Transparency Inspector · 100% Local</p>
+    </div>
+  </header>
+
+  <!-- Constant-height spacer underneath fixed header -->
+  <div class="header-spacer" aria-hidden="true"></div>
+
+  <!-- Hidden File Input -->
+  <input type="file" id="fileInput" accept="image/webp,video/webm,.webp,.webm" class="hidden">
+
+  <!-- Reusable Toast Message -->
+  <div id="toastBanner" class="m3-toast hidden" role="status" aria-live="polite">
+    <span id="toastMessage">Message</span>
+    <button id="closeToastBtn" class="m3-btn m3-btn-sm m3-btn-tonal" style="min-height:26px;padding:0 10px;">Dismiss</button>
+  </div>
+
+  <!-- Reusable M3 Glowing Progress Popover Modal -->
+  <div id="pgModal" class="pg-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pgTitle">
+    <div class="pg-modal">
+      <h3 id="pgTitle" class="pg-title">Inspecting media…</h3>
+      <p id="pgDetail" class="pg-detail">Reading binary container &amp; alpha channel</p>
+      <div class="pg-bar" id="pgBar" role="progressbar" aria-label="Progress"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="ldr-glowing-progress-bar" id="pgGlow" aria-hidden="true"><span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main>
+
+    <!-- TAB 1: INSPECT -->
+    <section id="viewInspect" class="view-panel">
+      <!-- Empty Dropzone -->
+      <div id="dropZoneSection" style="display:flex;flex-direction:column;gap:16px;">
+        <div id="dropZone" class="m3-dropzone" role="button" tabindex="0">
+          <div class="m3-dropzone-icon">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 16V4m0 0l-4 4m4-4l4 4"/>
+              <path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+            </svg>
+          </div>
+          <h2>Drop a WebP or WebM file</h2>
+          <p>Inspect static &amp; animated <strong>.webp</strong> images and <strong>.webm</strong> videos for container alpha flags and real pixel transparency. You can also paste a WebP from your clipboard.</p>
+          <div class="m3-btn m3-btn-primary">Browse .webp or .webm</div>
+        </div>
+
+        <div class="grid-3">
+          <div class="m3-card">
+            <div class="m3-tile-label" style="color:var(--primary);margin-bottom:6px;">RIFF &amp; EBML Parser</div>
+            <div style="font-size:13px;color:var(--onSurfaceVariant);line-height:1.45;">Checks WebP (<code>VP8X</code>, <code>ALPH</code>, <code>VP8L</code>, <code>ANIM</code>) and WebM (<code>AlphaMode=1</code>, <code>BlockAdditions</code>) headers.</div>
+          </div>
+          <div class="m3-card">
+            <div class="m3-tile-label" style="color:var(--primary);margin-bottom:6px;">Pixel Alpha Scan</div>
+            <div style="font-size:13px;color:var(--onSurfaceVariant);line-height:1.45;">Offscreen Canvas measures transparent, semi-transparent, and opaque RGBA pixels in real time.</div>
+          </div>
+          <div class="m3-card">
+            <div class="m3-tile-label" style="color:var(--primary);margin-bottom:6px;">Native Playback</div>
+            <div style="font-size:13px;color:var(--onSurfaceVariant);line-height:1.45;">Plays animated WebP and WebM over checkerboards, chroma keys, solid fills, or custom colors.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Inspector Workspace -->
+      <div id="inspectorSection" class="inspector-layout hidden">
+        <!-- Preview Column -->
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <!-- Backdrop Toolbar -->
+          <div class="m3-card" style="padding:14px 16px;">
+            <div class="chip-row" style="justify-content:space-between;">
+              <div class="chip-row" role="group" aria-label="Backdrop style">
+                <button data-bg="checker-dark" class="m3-btn m3-btn-sm m3-btn-tonal active bg-btn">Dark</button>
+                <button data-bg="checker-light" class="m3-btn m3-btn-sm m3-btn-tonal bg-btn">Light</button>
+                <button data-bg="chroma-magenta" class="m3-btn m3-btn-sm m3-btn-tonal bg-btn">Magenta</button>
+                <button data-bg="chroma-green" class="m3-btn m3-btn-sm m3-btn-tonal bg-btn">Green</button>
+                <button data-bg="solid-white" class="m3-btn m3-btn-sm m3-btn-tonal bg-btn">White</button>
+                <button data-bg="solid-black" class="m3-btn m3-btn-sm m3-btn-tonal bg-btn">Black</button>
+                <label class="color-pill" title="Custom background color">
+                  <input type="color" id="customBgColor" value="#ACD299">
+                  <span>Custom</span>
+                </label>
+              </div>
+              <div class="chip-row">
+                <button data-size="12px" class="m3-btn m3-btn-sm m3-btn-tonal size-btn">S</button>
+                <button data-size="24px" class="m3-btn m3-btn-sm m3-btn-tonal active size-btn">M</button>
+                <button data-size="48px" class="m3-btn m3-btn-sm m3-btn-tonal size-btn">L</button>
+                <label class="color-pill" style="cursor:pointer;">
+                  <input type="checkbox" id="pixelatedToggle">
+                  <span>Pixelated</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Viewport Stage -->
+          <div id="previewStage" class="preview-stage bg-checker-dark">
+            <img id="previewImg" alt="Inspected WebP preview">
+            <video id="previewVideo" autoplay loop muted playsinline class="hidden"></video>
+          </div>
+
+          <!-- WebM Video Controls -->
+          <div id="videoControlsBar" class="m3-card hidden" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+            <div class="chip-row">
+              <button id="playPauseBtn" class="m3-btn m3-btn-sm m3-btn-primary">Pause</button>
+              <button id="restartBtn" class="m3-btn m3-btn-sm m3-btn-tonal">Restart</button>
+              <button id="muteBtn" class="m3-btn m3-btn-sm m3-btn-tonal">Unmute</button>
+              <button id="loopBtn" class="m3-btn m3-btn-sm m3-btn-tonal active">Loop: On</button>
+              <span id="videoTimeLabel" style="margin-left:auto;font-size:12px;font-weight:600;color:var(--onSurfaceVariant);">0:00 / 0:00</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <input id="videoScrubber" type="range" min="0" max="100" step="0.1" value="0" aria-label="Video timeline">
+              <button id="scanFrameBtn" class="m3-btn m3-btn-sm m3-btn-primary" style="flex-shrink:0;">Scan Frame</button>
+            </div>
+            <div class="chip-row" style="justify-content:space-between;font-size:12px;color:var(--onSurfaceVariant);">
+              <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" id="liveScanToggle" checked>
+                <span>Live alpha scan while playing</span>
+              </label>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span>Speed</span>
+                <select id="playbackSpeed" class="m3-select">
+                  <option value="0.25">0.25×</option>
+                  <option value="0.5">0.5×</option>
+                  <option value="1" selected>1×</option>
+                  <option value="1.5">1.5×</option>
+                  <option value="2">2×</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Zoom Bar -->
+          <div class="m3-card" style="padding:12px 16px;">
+            <div class="chip-row" style="justify-content:space-between;">
+              <div style="font-size:12px;color:var(--onSurfaceVariant);">
+                <span id="stageDimensions" style="color:var(--onSurface);font-weight:600;">— × — px</span>
+                <span> · </span>
+                <span id="stageZoomLabel">Fit</span>
+              </div>
+              <div class="chip-row">
+                <button data-zoom="fit" class="m3-btn m3-btn-sm m3-btn-tonal active zoom-btn">Fit</button>
+                <button data-zoom="0.5" class="m3-btn m3-btn-sm m3-btn-tonal zoom-btn">50%</button>
+                <button data-zoom="1" class="m3-btn m3-btn-sm m3-btn-tonal zoom-btn">100%</button>
+                <button data-zoom="2" class="m3-btn m3-btn-sm m3-btn-tonal zoom-btn">200%</button>
+                <button data-zoom="4" class="m3-btn m3-btn-sm m3-btn-tonal zoom-btn">400%</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="chip-row">
+            <button id="openAnotherBtn" class="m3-btn m3-btn-primary">Open Another File</button>
+            <button id="resetBtn" class="m3-btn m3-btn-error">Clear Media</button>
+          </div>
+        </div>
+
+        <!-- Summary Column -->
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div id="statusCard" class="verdict-card verdict-opaque">
+            <div id="statusIconWrap" class="verdict-icon"></div>
+            <div>
+              <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;opacity:0.8;">Transparency Verdict</div>
+              <h2 id="statusTitle" style="margin:2px 0 4px;font-size:17px;font-weight:600;">Analyzing…</h2>
+              <p id="statusSubtitle" style="margin:0;font-size:13px;line-height:1.45;opacity:0.9;">Scanning container and pixel alpha channel.</p>
+            </div>
+          </div>
+
+          <div class="m3-card">
+            <h3 class="m3-card-title">
+              <span>Pixel Alpha Analysis</span>
+              <span id="alphaScopeNote" class="m3-badge">All pixels</span>
+            </h3>
+            <div class="alpha-bar-track">
+              <div id="barTransparent" class="alpha-seg-transparent" style="width:0%"></div>
+              <div id="barSemi" class="alpha-seg-semi" style="width:0%"></div>
+              <div id="barOpaque" class="alpha-seg-opaque" style="width:100%"></div>
+            </div>
+            <div class="grid-2">
+              <div class="m3-tile">
+                <span class="m3-tile-label">Transparent (α=0)</span>
+                <span id="pctTransparent" class="m3-tile-value" style="color:var(--primary);">0.00%</span>
+              </div>
+              <div class="m3-tile">
+                <span class="m3-tile-label">Semi (α 1–254)</span>
+                <span id="pctSemi" class="m3-tile-value" style="color:var(--secondary);">0.00%</span>
+              </div>
+              <div class="m3-tile">
+                <span class="m3-tile-label">Opaque (α=255)</span>
+                <span id="pctOpaque" class="m3-tile-value">100.00%</span>
+              </div>
+              <div class="m3-tile">
+                <span class="m3-tile-label">Min Alpha</span>
+                <span id="minAlphaVal" class="m3-tile-value">255 / 255</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="m3-card">
+            <h3 class="m3-card-title">
+              <span>File Details</span>
+              <span id="typeBadge" class="m3-badge">—</span>
+            </h3>
+            <div class="grid-2">
+              <div class="m3-tile" style="grid-column:span 2;">
+                <span class="m3-tile-label">File Name</span>
+                <span id="metaFileName" class="m3-tile-value">—</span>
+              </div>
+              <div class="m3-tile">
+                <span class="m3-tile-label">Size</span>
+                <span id="metaFileSize" class="m3-tile-value">—</span>
+              </div>
+              <div class="m3-tile">
+                <span class="m3-tile-label">Dimensions</span>
+                <span id="metaDimensions" class="m3-tile-value">—</span>
+              </div>
+              <div class="m3-tile">
+                <span class="m3-tile-label">Encoding</span>
+                <span id="metaEncoding" class="m3-tile-value">—</span>
+              </div>
+              <div class="m3-tile" id="metaFramesRow">
+                <span class="m3-tile-label">Frames</span>
+                <span id="metaFrames" class="m3-tile-value">—</span>
+              </div>
+              <div class="m3-tile hidden" id="metaDurationRow">
+                <span class="m3-tile-label">Duration</span>
+                <span id="metaDuration" class="m3-tile-value">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CONTAINER DETAILS -->
+    <section id="viewDetails" class="view-panel hidden">
+      <div class="m3-card">
+        <h3 class="m3-card-title">
+          <span id="containerCardTitle">Container Flags</span>
+        </h3>
+        <div id="flagsGrid" class="grid-2">
+          <div class="m3-tile" style="grid-column:span 2;">
+            <span class="m3-tile-label">No file loaded</span>
+            <span class="m3-tile-value" style="color:var(--onSurfaceVariant);font-weight:400;">Open a .webp or .webm file in the Inspect tab to view binary container flags and chunks.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="m3-card">
+        <h3 class="m3-card-title"><span>Detected Chunks / Elements</span></h3>
+        <div id="chunksList" class="chip-row">
+          <span class="m3-badge">—</span>
+        </div>
+        <p id="decoderNote" class="hidden" style="margin:14px 0 0;padding:12px 14px;border-radius:16px;background:var(--secondaryContainer);color:var(--onSecondaryContainer);font-size:12px;line-height:1.5;">
+          Note: Some browsers or hardware decoders may strip the alpha channel on VP8/VP9 WebM playback. If the container shows <strong>AlphaMode = 1</strong> but pixels read opaque, try Chrome, Edge, or Firefox on desktop.
+        </p>
+      </div>
+    </section>
+
+    <!-- TAB 3: ABOUT -->
+    <section id="viewAbout" class="view-panel hidden">
+      <div class="m3-card">
+        <h3 class="m3-card-title"><span>About AlphaLens</span></h3>
+        <p style="margin:0 0 14px;font-size:14px;color:var(--onSurfaceVariant);line-height:1.6;">
+          AlphaLens is a 100% client-side inspector for checking whether static/animated <strong>WebP</strong> images and <strong>WebM</strong> videos actually contain transparency. Nothing leaves your device.
+        </p>
+        <div class="grid-2">
+          <div class="m3-tile">
+            <span class="m3-tile-label">WebP Binary Checks</span>
+            <span class="m3-tile-value">RIFF, VP8X, ALPH, VP8L, ANIM, ANMF</span>
+          </div>
+          <div class="m3-tile">
+            <span class="m3-tile-label">WebM Binary Checks</span>
+            <span class="m3-tile-value">EBML, CodecID, AlphaMode=1, BlockAdditions</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Fixed M3 Bottom Navigation Bar -->
+  <nav class="m3-bottom-nav" aria-label="Primary navigation">
+    <button class="nav-item active" data-tab="viewInspect">
+      <span class="nav-pill">
+        <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 12.5a5 5 0 110-10 5 5 0 010 10zm0-8a3 3 0 100 6 3 3 0 000-6z"/></svg>
+      </span>
+      <span class="nav-label">Inspect</span>
+    </button>
+    <button class="nav-item" data-tab="viewDetails">
+      <span class="nav-pill">
+        <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+      </span>
+      <span class="nav-label">Container</span>
+    </button>
+    <button class="nav-item" data-tab="viewAbout">
+      <span class="nav-pill">
+        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+      </span>
+      <span class="nav-label">About</span>
+    </button>
+  </nav>
+
+  <!-- Hidden Offscreen Canvas for Pixel Alpha Analysis -->
+  <canvas id="analysisCanvas" class="hidden"></canvas>
+
+  <script>
+    (() => {
+      // ================= REUSABLE PROGRESS POPOVER CONTROLLER =================
+      const pgModal = document.getElementById('pgModal');
+      const pgTitle = document.getElementById('pgTitle');
+      const pgDetail = document.getElementById('pgDetail');
+      const bar = document.getElementById('pgBar');
+      const glow = document.getElementById('pgGlow');
+
+      function fitBar() {
+        const s = Math.max(24, Math.min(48, Math.floor((bar.clientWidth - 8) / 6)));
+        glow.style.setProperty('--ldr-size', s + 'px');
+      }
+
+      function setProgress(done, total, detailText) {
+        const frac = total > 0 ? Math.min(1, Math.max(0, done / total)) : 0;
+        glow.style.setProperty('--p', frac.toFixed(4));
+        bar.setAttribute('aria-valuenow', String(Math.round(frac * 100)));
+        if (detailText) pgDetail.textContent = detailText;
+      }
+
+      function resetProgress(titleText, detailText) {
+        if (titleText) pgTitle.textContent = titleText;
+        if (detailText) pgDetail.textContent = detailText;
+        pgModal.classList.remove('hidden');
+        glow.classList.remove('done');
+        fitBar();
+        glow.style.transition = 'none';
+        setProgress(0, 1);
+        void glow.offsetWidth;
+        glow.style.transition = '';
+      }
+
+      function finishProgress(detailText) {
+        setProgress(1, 1, detailText || 'Done');
+        glow.classList.add('done');
+        setTimeout(() => pgModal.classList.add('hidden'), 550);
+      }
+
+      window.addEventListener('resize', fitBar);
+
+      // ================= COLLAPSING SCROLL-DRIVEN HEADER =================
+      const collapsingHeader = document.getElementById('collapsingHeader');
+      const headerInner = document.getElementById('headerInner');
+      const headerLogo = document.getElementById('headerLogo');
+      const headerTitle = document.getElementById('headerTitle');
+      const headerSubtitle = document.getElementById('headerSubtitle');
+
+      let scrollTicking = false;
+      function updateHeader() {
+        const scrollY = window.scrollY || 0;
+        const p = Math.min(1, Math.max(0, scrollY / 90));
+        const h = 168 - (168 - 64) * p;
+        const safeTop = parseFloat(getComputedStyle(collapsingHeader).paddingTop) || 0;
+        const w = headerInner.clientWidth || window.innerWidth;
+
+        collapsingHeader.style.height = (h + safeTop) + 'px';
+        collapsingHeader.style.backgroundColor = `color-mix(in srgb, var(--surfaceContainerHigh) ${Math.round(p * 96)}%, transparent)`;
+        collapsingHeader.style.boxShadow = `0 8px 24px color-mix(in srgb, var(--surfaceContainerLowest) ${Math.round(p * 45)}%, transparent)`;
+
+        // Logo size 56px -> 36px (scale 1 -> 0.6428)
+        const logoScale = 1 - 0.357 * p;
+        const logoScaledW = 56 * logoScale;
+        const titleW = headerTitle.offsetWidth || 120;
+        const titleH = headerTitle.offsetHeight || 29;
+        const titleScale = 1 - 0.22 * p;
+        const titleScaledW = titleW * titleScale;
+
+        // Expanded: centered vertically stacked
+        const logoStartX = (w - 56) / 2;
+        const logoStartY = 24;
+        const titleStartX = (w - titleW) / 2;
+        const titleStartY = 92;
+
+        // Collapsed: centered single horizontal row inside 64px header
+        const rowGap = 10;
+        const rowW = logoScaledW + rowGap + titleScaledW;
+        const logoEndX = (w - rowW) / 2;
+        const logoEndY = (64 - 56 * logoScale) / 2;
+        const titleEndX = logoEndX + logoScaledW + rowGap;
+        const titleEndY = (64 - titleH * titleScale) / 2;
+
+        const lx = logoStartX + (logoEndX - logoStartX) * p;
+        const ly = logoStartY + (logoEndY - logoStartY) * p;
+        const tx = titleStartX + (titleEndX - titleStartX) * p;
+        const ty = titleStartY + (titleEndY - titleStartY) * p;
+
+        headerLogo.style.transform = `translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px) scale(${logoScale.toFixed(3)})`;
+        headerTitle.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${titleScale.toFixed(3)})`;
+        headerSubtitle.style.opacity = String(Math.max(0, 1 - p * 2));
+        scrollTicking = false;
+      }
+
+      window.addEventListener('scroll', () => {
+        if (!scrollTicking) {
+          requestAnimationFrame(updateHeader);
+          scrollTicking = true;
+        }
+      }, { passive: true });
+      window.addEventListener('resize', () => requestAnimationFrame(updateHeader));
+      requestAnimationFrame(updateHeader);
+
+      // ================= BOTTOM NAVIGATION =================
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.dataset.tab;
+          document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b === btn));
+          document.querySelectorAll('.view-panel').forEach(p => p.classList.toggle('hidden', p.id !== targetId));
+        });
+      });
+
+      // ================= INSPECTOR STATE & ELEMENTS =================
+      const fileInput = document.getElementById('fileInput');
+      const dropZoneSection = document.getElementById('dropZoneSection');
+      const dropZone = document.getElementById('dropZone');
+      const inspectorSection = document.getElementById('inspectorSection');
+      const openAnotherBtn = document.getElementById('openAnotherBtn');
+      const resetBtn = document.getElementById('resetBtn');
+      const previewStage = document.getElementById('previewStage');
+      const previewImg = document.getElementById('previewImg');
+      const previewVideo = document.getElementById('previewVideo');
+      const videoControlsBar = document.getElementById('videoControlsBar');
+      const playPauseBtn = document.getElementById('playPauseBtn');
+      const restartBtn = document.getElementById('restartBtn');
+      const muteBtn = document.getElementById('muteBtn');
+      const loopBtn = document.getElementById('loopBtn');
+      const videoScrubber = document.getElementById('videoScrubber');
+      const videoTimeLabel = document.getElementById('videoTimeLabel');
+      const scanFrameBtn = document.getElementById('scanFrameBtn');
+      const liveScanToggle = document.getElementById('liveScanToggle');
+      const playbackSpeed = document.getElementById('playbackSpeed');
+      const analysisCanvas = document.getElementById('analysisCanvas');
+      const customBgColor = document.getElementById('customBgColor');
+      const pixelatedToggle = document.getElementById('pixelatedToggle');
+      const toastBanner = document.getElementById('toastBanner');
+      const toastMessage = document.getElementById('toastMessage');
+      const closeToastBtn = document.getElementById('closeToastBtn');
+
+      let currentObjectUrl = null;
+      let naturalWidth = 0;
+      let naturalHeight = 0;
+      let activeMediaType = null;
+      let liveScanTimer = null;
+      let currentWebmBin = null;
+
+      function showToast(msg, isOk = false) {
+        toastMessage.textContent = msg;
+        toastBanner.classList.toggle('ok', isOk);
+        toastBanner.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => toastBanner.classList.add('hidden'), 4200);
+      }
+      closeToastBtn.addEventListener('click', () => toastBanner.classList.add('hidden'));
+
+      function formatBytes(bytes) {
+        if (bytes === 0) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return `${(bytes / Math.pow(k, i)).toFixed(i === 0 ? 0 : 2)} ${sizes[i]}`;
+      }
+
+      function formatTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return '0:00';
+        return `${Math.floor(sec / 60)}:${Math.floor(sec % 60).toString().padStart(2, '0')}`;
+      }
+
+      function updateSliderFill(el) {
+        const val = parseFloat(el.value) || 0;
+        el.style.setProperty('--slider-pct', `${Math.min(100, Math.max(0, val))}%`);
+      }
+
+      function parseWebPBinary(arrayBuffer) {
+        const view = new DataView(arrayBuffer);
+        const decoder = new TextDecoder('ascii');
+        const result = {
+          isValidRiffWebP: false,
+          chunks: [],
+          hasVP8X: false,
+          vp8xAlphaFlag: false,
+          vp8xAnimationFlag: false,
+          hasALPH: false,
+          hasVP8L: false,
+          hasVP8: false,
+          hasANIM: false,
+          anmfCount: 0,
+        };
+        if (arrayBuffer.byteLength < 12) return result;
+        const riff = decoder.decode(new Uint8Array(arrayBuffer, 0, 4));
+        const webp = decoder.decode(new Uint8Array(arrayBuffer, 8, 4));
+        if (riff !== 'RIFF' || webp !== 'WEBP') return result;
+        result.isValidRiffWebP = true;
+
+        let offset = 12;
+        const len = arrayBuffer.byteLength;
+        const seen = new Set();
+        while (offset + 8 <= len) {
+          const chunkId = decoder.decode(new Uint8Array(arrayBuffer, offset, 4));
+          const chunkSize = view.getUint32(offset + 4, true);
+          const dataStart = offset + 8;
+          seen.add(chunkId);
+
+          if (chunkId === 'VP8X' && dataStart + 10 <= len) {
+            result.hasVP8X = true;
+            const flags = view.getUint8(dataStart);
+            result.vp8xAlphaFlag = (flags & 0x10) !== 0;
+            result.vp8xAnimationFlag = (flags & 0x02) !== 0;
+          } else if (chunkId === 'ALPH') {
+            result.hasALPH = true;
+          } else if (chunkId === 'VP8L') {
+            result.hasVP8L = true;
+          } else if (chunkId === 'VP8 ') {
+            result.hasVP8 = true;
+          } else if (chunkId === 'ANIM') {
+            result.hasANIM = true;
+          } else if (chunkId === 'ANMF') {
+            result.anmfCount++;
+            if (dataStart + 16 < Math.min(len, dataStart + chunkSize)) {
+              let subOffset = dataStart + 16;
+              const subEnd = Math.min(len, dataStart + chunkSize);
+              while (subOffset + 8 <= subEnd) {
+                const subId = decoder.decode(new Uint8Array(arrayBuffer, subOffset, 4));
+                const subSize = view.getUint32(subOffset + 4, true);
+                if (subId === 'ALPH') result.hasALPH = true;
+                if (subId === 'VP8L') result.hasVP8L = true;
+                if (subId === 'VP8 ') result.hasVP8 = true;
+                subOffset += 8 + subSize + (subSize % 2);
+              }
+            }
+          }
+          offset = dataStart + chunkSize + (chunkSize % 2);
+        }
+        result.chunks = Array.from(seen);
+        return result;
+      }
+
+      function parseWebMBinary(arrayBuffer) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const len = bytes.length;
+        const decoder = new TextDecoder('ascii');
+        const result = {
+          isValidEBML: false,
+          codecId: 'Unknown',
+          alphaMode: null,
+          hasAlphaMode: false,
+          hasBlockAdditions: false,
+          hasBlockAdditional: false,
+          elements: [],
+        };
+        if (len < 4) return result;
+        if (bytes[0] === 0x1A && bytes[1] === 0x45 && bytes[2] === 0xDF && bytes[3] === 0xA3) {
+          result.isValidEBML = true;
+        } else {
+          return result;
+        }
+
+        const seen = new Set(['EBML']);
+        const scanLimit = Math.min(len, 2 * 1024 * 1024);
+        for (let i = 4; i < scanLimit - 2; i++) {
+          if (bytes[i] === 0x53 && bytes[i + 1] === 0xC0 && i + 3 < scanLimit && bytes[i + 2] === 0x81) {
+            result.hasAlphaMode = true;
+            result.alphaMode = bytes[i + 3];
+            seen.add('AlphaMode');
+          }
+          if (bytes[i] === 0x86 && result.codecId === 'Unknown' && i + 6 < scanLimit) {
+            const sizeByte = bytes[i + 1];
+            if ((sizeByte & 0x80) !== 0) {
+              const strLen = sizeByte & 0x7F;
+              if (strLen >= 4 && strLen <= 20 && i + 2 + strLen <= scanLimit) {
+                const candidate = decoder.decode(bytes.subarray(i + 2, i + 2 + strLen));
+                if (candidate.startsWith('V_')) {
+                  result.codecId = candidate;
+                  seen.add('CodecID');
+                }
+              }
+            }
+          }
+          if (bytes[i] === 0x75 && bytes[i + 1] === 0xA1) {
+            result.hasBlockAdditions = true;
+            seen.add('BlockAdditions');
+          }
+          if (result.hasBlockAdditions && bytes[i] === 0xA5) {
+            result.hasBlockAdditional = true;
+            seen.add('BlockAdditional');
+          }
+        }
+        result.elements = Array.from(seen);
+        return result;
+      }
+
+      function analyzePixelAlpha(mediaEl, w, h) {
+        if (!w || !h) {
+          return { transparent: 0, semi: 0, opaque: 0, minAlpha: 255, pctTransparent: 0, pctSemi: 0, pctOpaque: 100, hasTransparentPixels: false };
+        }
+        const maxPixels = 1920 * 1080;
+        let drawW = w, drawH = h;
+        if (w * h > maxPixels) {
+          const scale = Math.sqrt(maxPixels / (w * h));
+          drawW = Math.max(1, Math.round(w * scale));
+          drawH = Math.max(1, Math.round(h * scale));
+        }
+        analysisCanvas.width = drawW;
+        analysisCanvas.height = drawH;
+        const ctx = analysisCanvas.getContext('2d', { willReadFrequently: true });
+        ctx.clearRect(0, 0, drawW, drawH);
+        ctx.drawImage(mediaEl, 0, 0, drawW, drawH);
+        const data = ctx.getImageData(0, 0, drawW, drawH).data;
+        const total = drawW * drawH;
+        let transparent = 0, semi = 0, opaque = 0, minAlpha = 255;
+        for (let i = 3; i < data.length; i += 4) {
+          const a = data[i];
+          if (a < minAlpha) minAlpha = a;
+          if (a === 0) transparent++;
+          else if (a < 255) semi++;
+          else opaque++;
+        }
+        return {
+          transparent, semi, opaque, minAlpha,
+          pctTransparent: (transparent / total) * 100,
+          pctSemi: (semi / total) * 100,
+          pctOpaque: (opaque / total) * 100,
+          hasTransparentPixels: transparent > 0 || semi > 0,
+        };
+      }
+
+      function updateAlphaUI(alpha, hasContainerAlpha, isAnimatedOrVideo, isWebM) {
+        document.getElementById('barTransparent').style.width = `${alpha.pctTransparent}%`;
+        document.getElementById('barSemi').style.width = `${alpha.pctSemi}%`;
+        document.getElementById('barOpaque').style.width = `${alpha.pctOpaque}%`;
+        document.getElementById('pctTransparent').textContent = `${alpha.pctTransparent.toFixed(2)}%`;
+        document.getElementById('pctSemi').textContent = `${alpha.pctSemi.toFixed(2)}%`;
+        document.getElementById('pctOpaque').textContent = `${alpha.pctOpaque.toFixed(2)}%`;
+        document.getElementById('minAlphaVal').textContent = `${alpha.minAlpha} / 255`;
+
+        const card = document.getElementById('statusCard');
+        const icon = document.getElementById('statusIconWrap');
+        const title = document.getElementById('statusTitle');
+        const sub = document.getElementById('statusSubtitle');
+
+        if (alpha.hasTransparentPixels) {
+          card.className = 'verdict-card verdict-ok';
+          icon.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 13l4 4L19 7"/></svg>`;
+          title.textContent = 'Has Transparency';
+          sub.textContent = `${(alpha.pctTransparent + alpha.pctSemi).toFixed(2)}% of scanned pixels have alpha (min α = ${alpha.minAlpha}).`;
+        } else if (hasContainerAlpha) {
+          card.className = 'verdict-card verdict-warn';
+          icon.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 9v4m0 4h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg>`;
+          title.textContent = 'Container Flag Only';
+          sub.textContent = isWebM
+            ? 'EBML header sets AlphaMode = 1, but this frame is fully opaque.'
+            : isAnimatedOrVideo
+              ? 'Container indicates alpha, though the first frame is opaque.'
+              : 'Header advertises alpha, but all pixels have α = 255.';
+        } else {
+          card.className = 'verdict-card verdict-opaque';
+          icon.innerHTML = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>`;
+          title.textContent = 'Opaque (No Alpha)';
+          sub.textContent = 'No alpha flag detected and all scanned pixels are 100% opaque.';
+        }
+      }
+
+      function createFlagBadge(label, active) {
+        const div = document.createElement('div');
+        div.className = `flag-tile ${active ? 'active' : ''}`;
+        div.innerHTML = `<span>${label}</span><span class="flag-dot"></span>`;
+        return div;
+      }
+
+      function applyZoom(zoom) {
+        const activeEl = activeMediaType === 'webm' ? previewVideo : previewImg;
+        document.querySelectorAll('.zoom-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.zoom === zoom));
+        if (zoom === 'fit') {
+          activeEl.style.width = '';
+          activeEl.style.height = '';
+          activeEl.style.maxWidth = '100%';
+          activeEl.style.maxHeight = '60vh';
+          document.getElementById('stageZoomLabel').textContent = 'Fit';
+        } else {
+          const factor = parseFloat(zoom);
+          activeEl.style.maxWidth = 'none';
+          activeEl.style.maxHeight = 'none';
+          activeEl.style.width = `${Math.round(naturalWidth * factor)}px`;
+          activeEl.style.height = `${Math.round(naturalHeight * factor)}px`;
+          document.getElementById('stageZoomLabel').textContent = `${Math.round(factor * 100)}%`;
+        }
+      }
+
+      function stopLiveScan() {
+        if (liveScanTimer) { clearInterval(liveScanTimer); liveScanTimer = null; }
+      }
+
+      function startLiveScan() {
+        stopLiveScan();
+        liveScanTimer = setInterval(() => {
+          if (activeMediaType === 'webm' && liveScanToggle.checked && !previewVideo.paused && previewVideo.readyState >= 2) {
+            const alpha = analyzePixelAlpha(previewVideo, previewVideo.videoWidth, previewVideo.videoHeight);
+            const hasContainerAlpha = currentWebmBin && (currentWebmBin.alphaMode === 1 || currentWebmBin.hasBlockAdditions);
+            updateAlphaUI(alpha, hasContainerAlpha, true, true);
+          }
+        }, 420);
+      }
+
+      async function handleFile(file) {
+        if (!file) return;
+        const lower = file.name.toLowerCase();
+        const isWebP = file.type === 'image/webp' || lower.endsWith('.webp');
+        const isWebM = file.type === 'video/webm' || lower.endsWith('.webm');
+        if (!isWebP && !isWebM) {
+          showToast('Please select a valid .webp or .webm file.');
+          return;
+        }
+
+        try {
+          stopLiveScan();
+          resetProgress('Inspecting media…', 'Reading file bytes…');
+          const arrayBuffer = await file.arrayBuffer();
+          setProgress(1, 4, 'Parsing container headers…');
+
+          if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+          currentObjectUrl = URL.createObjectURL(file);
+
+          dropZoneSection.classList.add('hidden');
+          inspectorSection.classList.remove('hidden');
+
+          if (isWebP) {
+            activeMediaType = 'webp';
+            const bin = parseWebPBinary(arrayBuffer);
+            if (!bin.isValidRiffWebP) {
+              finishProgress('Invalid header');
+              showToast('This file does not have a valid RIFF/WEBP header.');
+              resetApp();
+              return;
+            }
+            setProgress(2, 4, 'Decoding WebP image…');
+
+            previewVideo.pause();
+            previewVideo.src = '';
+            previewVideo.classList.add('hidden');
+            videoControlsBar.classList.add('hidden');
+            previewImg.classList.remove('hidden');
+            document.getElementById('metaDurationRow').classList.add('hidden');
+            document.getElementById('decoderNote').classList.add('hidden');
+            document.getElementById('containerCardTitle').textContent = 'RIFF / WebP Container Flags';
+
+            await new Promise((res, rej) => {
+              previewImg.onload = res;
+              previewImg.onerror = () => rej(new Error('Failed to decode WebP image.'));
+              previewImg.src = currentObjectUrl;
+            });
+
+            naturalWidth = previewImg.naturalWidth;
+            naturalHeight = previewImg.naturalHeight;
+            applyZoom('fit');
+
+            setProgress(3, 4, 'Scanning RGBA alpha pixels…');
+            const alpha = analyzePixelAlpha(previewImg, naturalWidth, naturalHeight);
+            const isAnimated = bin.hasANIM || bin.vp8xAnimationFlag || bin.anmfCount > 0;
+            const encodingLabel = bin.hasVP8L && bin.hasVP8 ? 'Mixed (VP8 + VP8L)' : bin.hasVP8L ? 'Lossless (VP8L)' : bin.hasVP8 ? 'Lossy (VP8)' : 'Unknown';
+
+            document.getElementById('typeBadge').textContent = isAnimated ? 'Animated WebP' : (bin.hasVP8L ? 'Lossless WebP' : 'Lossy WebP');
+            document.getElementById('metaFileName').textContent = file.name;
+            document.getElementById('metaFileSize').textContent = formatBytes(file.size);
+            document.getElementById('metaDimensions').textContent = `${naturalWidth} × ${naturalHeight}`;
+            document.getElementById('stageDimensions').textContent = `${naturalWidth} × ${naturalHeight} px`;
+            document.getElementById('metaEncoding').textContent = encodingLabel;
+
+            const framesRow = document.getElementById('metaFramesRow');
+            if (isAnimated) {
+              framesRow.classList.remove('hidden');
+              document.getElementById('metaFrames').textContent = `${bin.anmfCount}`;
+              document.getElementById('alphaScopeNote').textContent = 'First frame';
+            } else {
+              framesRow.classList.add('hidden');
+              document.getElementById('alphaScopeNote').textContent = 'All pixels';
+            }
+
+            const flagsGrid = document.getElementById('flagsGrid');
+            flagsGrid.innerHTML = '';
+            flagsGrid.appendChild(createFlagBadge('VP8X Alpha', bin.vp8xAlphaFlag));
+            flagsGrid.appendChild(createFlagBadge('ALPH Chunk', bin.hasALPH));
+            flagsGrid.appendChild(createFlagBadge('VP8L Lossless', bin.hasVP8L));
+            flagsGrid.appendChild(createFlagBadge('ANIM / ANMF', isAnimated));
+
+            const chunksList = document.getElementById('chunksList');
+            chunksList.innerHTML = '';
+            bin.chunks.forEach(c => {
+              const s = document.createElement('span');
+              s.className = 'm3-badge';
+              s.textContent = c.trim();
+              chunksList.appendChild(s);
+            });
+
+            updateAlphaUI(alpha, bin.vp8xAlphaFlag || bin.hasALPH, isAnimated, false);
+            finishProgress('WebP ready');
+          } else {
+            activeMediaType = 'webm';
+            const bin = parseWebMBinary(arrayBuffer);
+            currentWebmBin = bin;
+            if (!bin.isValidEBML) {
+              finishProgress('Invalid header');
+              showToast('This file does not have a valid EBML/WebM header.');
+              resetApp();
+              return;
+            }
+            setProgress(2, 4, 'Loading WebM video…');
+
+            previewImg.src = '';
+            previewImg.classList.add('hidden');
+            previewVideo.classList.remove('hidden');
+            videoControlsBar.classList.remove('hidden');
+            document.getElementById('metaFramesRow').classList.add('hidden');
+            document.getElementById('metaDurationRow').classList.remove('hidden');
+            document.getElementById('decoderNote').classList.remove('hidden');
+            document.getElementById('containerCardTitle').textContent = 'EBML / Matroska Container Flags';
+            document.getElementById('alphaScopeNote').textContent = 'Live frame';
+
+            await new Promise((res, rej) => {
+              previewVideo.onloadeddata = res;
+              previewVideo.onerror = () => rej(new Error('Failed to decode WebM video.'));
+              previewVideo.src = currentObjectUrl;
+              previewVideo.load();
+            });
+
+            naturalWidth = previewVideo.videoWidth;
+            naturalHeight = previewVideo.videoHeight;
+            applyZoom('fit');
+            previewVideo.play().catch(() => {});
+
+            setProgress(3, 4, 'Scanning video frame alpha…');
+            document.getElementById('typeBadge').textContent = 'WebM Video';
+            document.getElementById('metaFileName').textContent = file.name;
+            document.getElementById('metaFileSize').textContent = formatBytes(file.size);
+            document.getElementById('metaDimensions').textContent = `${naturalWidth} × ${naturalHeight}`;
+            document.getElementById('stageDimensions').textContent = `${naturalWidth} × ${naturalHeight} px`;
+            document.getElementById('metaEncoding').textContent = bin.codecId;
+            document.getElementById('metaDuration').textContent = formatTime(previewVideo.duration);
+            videoTimeLabel.textContent = `0:00 / ${formatTime(previewVideo.duration)}`;
+
+            const flagsGrid = document.getElementById('flagsGrid');
+            flagsGrid.innerHTML = '';
+            flagsGrid.appendChild(createFlagBadge('EBML Header', bin.isValidEBML));
+            flagsGrid.appendChild(createFlagBadge('AlphaMode = 1', bin.alphaMode === 1));
+            flagsGrid.appendChild(createFlagBadge('BlockAdditions', bin.hasBlockAdditions));
+            flagsGrid.appendChild(createFlagBadge(bin.codecId, bin.codecId !== 'Unknown'));
+
+            const chunksList = document.getElementById('chunksList');
+            chunksList.innerHTML = '';
+            bin.elements.forEach(c => {
+              const s = document.createElement('span');
+              s.className = 'm3-badge';
+              s.textContent = c;
+              chunksList.appendChild(s);
+            });
+
+            const alpha = analyzePixelAlpha(previewVideo, naturalWidth, naturalHeight);
+            updateAlphaUI(alpha, bin.alphaMode === 1 || bin.hasBlockAdditions, true, true);
+            startLiveScan();
+            finishProgress('WebM ready');
+          }
+        } catch (err) {
+          console.error(err);
+          finishProgress('Error');
+          showToast(err.message || 'Could not inspect this media file.');
+        }
+      }
+
+      function resetApp() {
+        stopLiveScan();
+        if (currentObjectUrl) { URL.revokeObjectURL(currentObjectUrl); currentObjectUrl = null; }
+        activeMediaType = null;
+        currentWebmBin = null;
+        previewImg.src = '';
+        previewVideo.pause();
+        previewVideo.src = '';
+        videoControlsBar.classList.add('hidden');
+        fileInput.value = '';
+        inspectorSection.classList.add('hidden');
+        dropZoneSection.classList.remove('hidden');
+      }
+
+      // Events
+      dropZone.addEventListener('click', () => fileInput.click());
+      openAnotherBtn.addEventListener('click', () => fileInput.click());
+      resetBtn.addEventListener('click', resetApp);
+      fileInput.addEventListener('change', e => { if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]); });
+
+      ['dragenter', 'dragover'].forEach(ev => window.addEventListener(ev, e => {
+        e.preventDefault(); e.stopPropagation(); dropZone.classList.add('drop-active');
+      }));
+      ['dragleave', 'drop'].forEach(ev => window.addEventListener(ev, e => {
+        e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('drop-active');
+      }));
+      window.addEventListener('drop', e => {
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) handleFile(f);
+      });
+      window.addEventListener('paste', e => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type === 'image/webp') {
+            const f = item.getAsFile();
+            if (f) handleFile(f);
+            break;
+          }
+        }
+      });
+
+      // Video Controls
+      playPauseBtn.addEventListener('click', () => {
+        if (previewVideo.paused) { previewVideo.play(); playPauseBtn.textContent = 'Pause'; }
+        else { previewVideo.pause(); playPauseBtn.textContent = 'Play'; }
+      });
+      restartBtn.addEventListener('click', () => { previewVideo.currentTime = 0; previewVideo.play().catch(() => {}); playPauseBtn.textContent = 'Pause'; });
+      muteBtn.addEventListener('click', () => { previewVideo.muted = !previewVideo.muted; muteBtn.textContent = previewVideo.muted ? 'Unmute' : 'Mute'; });
+      loopBtn.addEventListener('click', () => {
+        previewVideo.loop = !previewVideo.loop;
+        loopBtn.textContent = `Loop: ${previewVideo.loop ? 'On' : 'Off'}`;
+        loopBtn.classList.toggle('active', previewVideo.loop);
+      });
+      playbackSpeed.addEventListener('change', e => { previewVideo.playbackRate = parseFloat(e.target.value); });
+      previewVideo.addEventListener('timeupdate', () => {
+        if (previewVideo.duration) {
+          videoScrubber.value = (previewVideo.currentTime / previewVideo.duration) * 100;
+          updateSliderFill(videoScrubber);
+          videoTimeLabel.textContent = `${formatTime(previewVideo.currentTime)} / ${formatTime(previewVideo.duration)}`;
+        }
+      });
+      videoScrubber.addEventListener('input', e => {
+        updateSliderFill(e.target);
+        if (previewVideo.duration) previewVideo.currentTime = (parseFloat(e.target.value) / 100) * previewVideo.duration;
+      });
+      const scanCurrentFrame = () => {
+        if (activeMediaType === 'webm' && previewVideo.readyState >= 2) {
+          const alpha = analyzePixelAlpha(previewVideo, previewVideo.videoWidth, previewVideo.videoHeight);
+          const hasContainerAlpha = currentWebmBin && (currentWebmBin.alphaMode === 1 || currentWebmBin.hasBlockAdditions);
+          updateAlphaUI(alpha, hasContainerAlpha, true, true);
+        }
+      };
+      previewVideo.addEventListener('seeked', scanCurrentFrame);
+      scanFrameBtn.addEventListener('click', () => { scanCurrentFrame(); showToast('Current video frame scanned.', true); });
+
+      // Backdrops, Checkerboard Size, Pixelated, Zoom
+      const bgClasses = ['bg-checker-dark', 'bg-checker-light', 'bg-chroma-magenta', 'bg-chroma-green', 'bg-solid-white', 'bg-solid-black'];
+      document.querySelectorAll('.bg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          previewStage.style.backgroundColor = '';
+          previewStage.classList.remove(...bgClasses);
+          previewStage.classList.add(`bg-${btn.dataset.bg}`);
+          document.querySelectorAll('.bg-btn').forEach(b => b.classList.toggle('active', b === btn));
+        });
+      });
+      customBgColor.addEventListener('input', e => {
+        previewStage.classList.remove(...bgClasses);
+        previewStage.style.backgroundColor = e.target.value;
+        document.querySelectorAll('.bg-btn').forEach(b => b.classList.remove('active'));
+      });
+      document.querySelectorAll('.size-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          previewStage.style.setProperty('--checker-size', btn.dataset.size);
+          document.querySelectorAll('.size-btn').forEach(b => b.classList.toggle('active', b === btn));
+        });
+      });
+      pixelatedToggle.addEventListener('change', e => {
+        previewImg.classList.toggle('pixelated', e.target.checked);
+        previewVideo.classList.toggle('pixelated', e.target.checked);
+      });
+      document.querySelectorAll('.zoom-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyZoom(btn.dataset.zoom));
+      });
+    })();
+  </script>
+</body>
+</html>
